@@ -22,16 +22,19 @@ export default function App() {
     <AppProvider isEmbeddedApp apiKey={apiKey}>
       <NavMenu>
         <Link to="/app" rel="home">
-          Home
+          Dashboard
         </Link>
-        <Link to="/app/additional">Additional page</Link>
+        {/* ✅ Pricing Plans ka link yahan add kar diya */}
+        <Link to="/app/pricing">Pricing Plans</Link>
+        
+        {/* Agar aapko Additional page nahi chahiye toh isay delete kar dein */}
+        <Link to="/app/additional">Help & Support</Link>
       </NavMenu>
       <Outlet />
     </AppProvider>
   );
 }
 
-// Shopify needs Remix to catch some thrown responses, so that their headers are included in the response.
 export function ErrorBoundary() {
   return boundary.error(useRouteError());
 }

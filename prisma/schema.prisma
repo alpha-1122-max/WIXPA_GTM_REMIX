@@ -5,9 +5,6 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
-// enough when changing adapters.
-// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
 datasource db {
   provider = "sqlite"
   url      = "file:dev.sqlite"
@@ -15,7 +12,7 @@ datasource db {
 
 model Session {
   id                  String    @id
-  shop                String
+  shop                String    @unique
   state               String
   isOnline            Boolean   @default(false)
   scope               String?
@@ -31,4 +28,75 @@ model Session {
   emailVerified       Boolean?  @default(false)
   refreshToken        String?
   refreshTokenExpires DateTime?
+  googleAccessToken   String?
+  googleRefreshToken  String?
+  googleTokenExpiry   DateTime?
+}
+
+model ShopifyGtm {
+  id          String   @id @default(cuid())
+  shop        String
+  accountId   String
+  containerId String
+  publicId    String
+  name        String?
+    path        String?
+  createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+  @@unique([shop, containerId])
+}
+
+model GtmWorkspace {
+  shop        String
+  workspaceId String
+  name        String
+  path        String
+
+  @@id([shop, workspaceId])
+}
+
+// ✅ NEW MODEL: GoogleToken - Separate table for Google OAuth tokens
+model GoogleToken {
+  id           String   @id @default(cuid())
+  shop         String   @unique
+  accessToken  String
+  refreshToken String?
+  expiresAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  scopes       String?
+
+  @@map("google_tokens")
+}
+
+// ✅ Optional: Add this model if you want to track container creation history
+model ContainerCreationLog {
+  id          String   @id @default(cuid())
+  shop        String
+  containerId String
+  accountId   String
+  name        String
+  measurementId String?
+  status      String   @default("created") // created, published, failed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([shop])
+}
+// Server Tracking for Premium Plan
+model ServerTracking {
+  id            String   @id @default(cuid())
+  shop          String
+  platform      String   // 'ga4', 'meta', 'tiktok'
+  measurementId String?  // for GA4
+  pixelId       String?  // for Meta/TikTok
+  accessToken   String?  // for APIs (optional)
+  apiSecret     String?  // for GA4 (optional)
+  enabled       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([shop, platform])
+  @@index([shop, enabled])
 }

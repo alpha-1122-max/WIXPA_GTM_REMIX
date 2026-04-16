@@ -1,0 +1,10 @@
+api_version = "2024-04"
+name = "gtm-embed"
+
+uid = "64780248-7576-b052-4b25-1e938af005c3b250aa20"
+
+type = "theme"
+
+[[blocks]]
+name = "GTM Auto Setup"
+target = "head"

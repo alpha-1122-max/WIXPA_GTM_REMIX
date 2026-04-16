@@ -1,0 +1,159 @@
+{% assign gtm_id = shop.metafields.gtm_suite.public_container_id %}
+
+{% if gtm_id != blank %}
+  <!-- Google Tag Manager -->
+  <script>
+    (function(w,d,s,l,i){
+      w[l]=w[l]||[];
+      w[l].push({'gtm.start': new Date().getTime(), event:'gtm.js'});
+      var f=d.getElementsByTagName(s)[0],
+          j=d.createElement(s),
+          dl=l!='dataLayer'?'&l='+l:'';
+      j.async=true;
+      j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;
+      f.parentNode.insertBefore(j,f);
+    })(window,document,'script','dataLayer','{{ gtm_id }}');
+  </script>
+  <!-- End Google Tag Manager -->
+
+  <!-- GA4 Direct -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-115NN9Y0V8"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-115NN9Y0V8');
+  </script>
+
+  <!-- All GA4 Events -->
+  <script>
+    (function() {
+      window.dataLayer = window.dataLayer || [];
+      
+      // Helper function to get product data
+      function getProductDataFromPage() {
+        try {
+          const variantId = document.querySelector('[name="id"]')?.value;
+          const productName = document.querySelector('.product__title')?.innerText ||
+                             document.querySelector('h1')?.innerText ||
+                             'Product';
+          const priceEl = document.querySelector('.price') || 
+                         document.querySelector('.product__price');
+          const price = priceEl ? parseFloat(priceEl.innerText.replace(/[^0-9.]/g, '')) || 0 : 0;
+          const currency = document.querySelector('meta[property="product:price:currency"]')?.content ||
+                          '{{ shop.currency }}';
+          
+          return {
+            items: [{
+              item_id: variantId || 'unknown',
+              item_name: productName.trim(),
+              price: price,
+              quantity: 1
+            }],
+            currency: currency,
+            value: price
+          };
+        } catch(e) {
+          return null;
+        }
+      }
+
+      // 1. Product Viewed Event (using Shopify Analytics API)
+      if (window.analytics) {
+        analytics.subscribe('product_viewed', (event) => {
+          try {
+            const product = event.data?.product;
+            if (!product) return;
+            
+            gtag('event', 'view_item', {
+              currency: product.price?.currencyCode || 'USD',
+              value: parseFloat(product.price?.amount) || 0,
+              items: [{
+                item_id: product.id,
+                item_name: product.title,
+                item_brand: product.vendor,
+                item_category: product.productType,
+                price: parseFloat(product.price?.amount) || 0
+              }]
+            });
+            console.log('✅ view_item sent');
+          } catch(e) { console.error(e); }
+        });
+
+        // 2. Checkout Started Event
+        analytics.subscribe('checkout_started', (event) => {
+          try {
+            const checkout = event.data?.checkout;
+            if (!checkout) return;
+            
+            const items = (checkout.lineItems || []).map(item => ({
+              item_id: item.variant?.product?.id,
+              item_name: item.title,
+              price: parseFloat(item.variant?.price?.amount) || 0,
+              quantity: item.quantity
+            }));
+            
+            gtag('event', 'begin_checkout', {
+              currency: checkout.currencyCode || 'USD',
+              value: parseFloat(checkout.totalPrice?.amount) || 0,
+              items: items
+            });
+            console.log('✅ begin_checkout sent');
+          } catch(e) { console.error(e); }
+        });
+
+        // 3. Purchase Event
+        analytics.subscribe('checkout_completed', (event) => {
+          try {
+            const checkout = event.data?.checkout;
+            const order = checkout?.order;
+            if (!order) return;
+            
+            const items = (checkout.lineItems || []).map(item => ({
+              item_id: item.variant?.product?.id,
+              item_name: item.title,
+              price: parseFloat(item.finalLinePrice?.amount || item.variant?.price?.amount) || 0,
+              quantity: item.quantity
+            }));
+            
+            gtag('event', 'purchase', {
+              transaction_id: order.id,
+              value: parseFloat(checkout.totalPrice?.amount) || 0,
+              currency: checkout.currencyCode || 'USD',
+              items: items
+            });
+            console.log('✅ purchase sent');
+          } catch(e) { console.error(e); }
+        });
+      }
+
+      // 4. Add to Cart (existing code)
+      function fireAddToCartEvents() {
+        const productData = getProductDataFromPage();
+        if (productData) {
+          gtag('event', 'add_to_cart', productData);
+          console.log('✅ add_to_cart sent');
+        }
+      }
+      
+      document.addEventListener('click', function(e) {
+        const addToCartBtn = e.target.closest('form[action*="/cart/add"] [type="submit"], button[name="add"]');
+        if (addToCartBtn) {
+          setTimeout(fireAddToCartEvents, 300);
+        }
+      });
+      
+      console.log('✅ All GA4 events installed');
+    })();
+  </script>
+{% else %}
+  <script>console.log('⚠️ GTM ID missing');</script>
+{% endif %}
+
+{% schema %}
+{
+  "name": "GTM Auto Tracking",
+  "target": "head",
+  "enabled_on": { "templates": ["*"] }
+}
+{% endschema %}
